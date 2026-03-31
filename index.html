@@ -1,0 +1,1967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Blaster - Space Combat Typing Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            overflow: hidden;
+            background: #000;
+        }
+        #canvas3d {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #hudCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+        #menuOverlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: radial-gradient(ellipse at center, rgba(0,12,24,0.92) 0%, rgba(0,0,0,0.98) 70%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            pointer-events: auto;
+        }
+        .menu-title {
+            font-size: 72px;
+            font-weight: 900;
+            letter-spacing: 12px;
+            text-transform: uppercase;
+            background: linear-gradient(180deg, #ffffff 0%, #00ff88 50%, #005533 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+            line-height: 1;
+        }
+        .menu-tagline {
+            color: rgba(0, 204, 255, 0.5);
+            font-size: 13px;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            margin-bottom: 48px;
+        }
+        .menu-divider {
+            width: 60px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #00ff88, transparent);
+            margin: 0 auto 32px auto;
+        }
+        .name-input-container {
+            margin: 0 0 36px 0;
+            text-align: center;
+        }
+        .name-input-container label {
+            color: rgba(255,255,255,0.35);
+            font-size: 11px;
+            display: block;
+            margin-bottom: 10px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+        .name-input {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid rgba(0, 255, 136, 0.3);
+            color: #ffffff;
+            font-size: 28px;
+            font-weight: 300;
+            padding: 8px 4px;
+            text-align: center;
+            outline: none;
+            width: 280px;
+            font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            letter-spacing: 2px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .name-input:focus {
+            border-bottom-color: #00ff88;
+            box-shadow: 0 4px 20px rgba(0, 255, 136, 0.15);
+        }
+        .name-input::placeholder {
+            color: rgba(255,255,255,0.15);
+            font-weight: 300;
+        }
+        .difficulty-buttons {
+            display: flex;
+            gap: 14px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .difficulty-btn {
+            width: 130px;
+            padding: 18px 12px 14px 12px;
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.7);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.25s;
+            text-align: center;
+            text-transform: uppercase;
+        }
+        .difficulty-btn:hover {
+            background: rgba(0, 255, 136, 0.08);
+            border-color: #00ff88;
+            color: #00ff88;
+            box-shadow: 0 0 25px rgba(0, 255, 136, 0.15);
+            transform: translateY(-2px);
+        }
+        .difficulty-label {
+            display: block;
+            font-size: 10px;
+            font-weight: 400;
+            color: rgba(255,255,255,0.3);
+            margin-top: 10px;
+            letter-spacing: 0.5px;
+            line-height: 1.5;
+        }
+        .difficulty-btn:hover .difficulty-label {
+            color: rgba(0, 255, 136, 0.5);
+        }
+        .menu-keys {
+            margin-top: 40px;
+            color: rgba(255,255,255,0.2);
+            font-size: 11px;
+            letter-spacing: 1px;
+            text-align: center;
+            line-height: 1.8;
+        }
+        .menu-keys span {
+            color: rgba(0, 255, 136, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="hudCanvas"></canvas>
+    <div id="menuOverlay">
+        <div class="menu-title">WORD BLASTER</div>
+        <div class="menu-tagline">Type to survive</div>
+        <div class="menu-divider"></div>
+        <div class="name-input-container">
+            <label>Pilot Name</label>
+            <input type="text" id="playerNameInput" class="name-input" placeholder="Enter your name" maxlength="20" autocomplete="off" autofocus />
+        </div>
+        <div class="difficulty-buttons">
+            <button class="difficulty-btn" id="diffExplorer">EXPLORER<span class="difficulty-label">Ages 5+<br>10 HP</span></button>
+            <button class="difficulty-btn" id="diffCadet">CADET<span class="difficulty-label">Easy<br>7 HP</span></button>
+            <button class="difficulty-btn" id="diffPilot">PILOT<span class="difficulty-label">Normal<br>5 HP</span></button>
+            <button class="difficulty-btn" id="diffCommander">COMMANDER<span class="difficulty-label">Hard<br>3 HP</span></button>
+        </div>
+        <div class="menu-keys">
+            <span>TYPE</span> word to destroy &nbsp;&middot;&nbsp; <span>TAB</span> pause &nbsp;&middot;&nbsp; <span>ESC</span> cancel &nbsp;&middot;&nbsp; <span>`</span> mute
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ========== PIXEL FONT DEFINITION ==========
+        const PIXEL_FONT = {
+            'A': [[1,1],[1,2],[1,3],[2,0],[2,4],[3,0],[3,1],[3,2],[3,3],[3,4],[4,0],[4,4]],
+            'B': [[0,0],[0,1],[0,2],[0,3],[1,0],[1,4],[2,0],[2,1],[2,2],[2,3],[3,0],[3,4],[4,0],[4,1],[4,2],[4,3]],
+            'C': [[0,1],[0,2],[0,3],[1,0],[2,0],[3,0],[4,1],[4,2],[4,3]],
+            'D': [[0,0],[0,1],[0,2],[0,3],[1,0],[1,4],[2,0],[2,4],[3,0],[3,4],[4,0],[4,1],[4,2],[4,3]],
+            'E': [[0,0],[0,1],[0,2],[0,3],[1,0],[2,0],[2,1],[2,2],[3,0],[4,0],[4,1],[4,2],[4,3]],
+            'F': [[0,0],[0,1],[0,2],[0,3],[1,0],[2,0],[2,1],[2,2],[3,0],[4,0]],
+            'G': [[0,1],[0,2],[0,3],[1,0],[2,0],[2,3],[2,4],[3,0],[3,4],[4,1],[4,2],[4,3]],
+            'H': [[0,0],[0,4],[1,0],[1,4],[2,0],[2,1],[2,2],[2,3],[2,4],[3,0],[3,4],[4,0],[4,4]],
+            'I': [[0,1],[0,2],[0,3],[1,2],[2,2],[3,2],[4,1],[4,2],[4,3]],
+            'J': [[0,3],[0,4],[1,4],[2,4],[3,0],[3,4],[4,1],[4,2],[4,3]],
+            'K': [[0,0],[0,4],[1,0],[1,3],[2,0],[2,1],[2,2],[3,0],[3,3],[4,0],[4,4]],
+            'L': [[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[4,3]],
+            'M': [[0,0],[0,4],[1,0],[1,1],[1,3],[1,4],[2,0],[2,2],[2,4],[3,0],[3,4],[4,0],[4,4]],
+            'N': [[0,0],[0,4],[1,0],[1,1],[1,4],[2,0],[2,2],[2,4],[3,0],[3,3],[3,4],[4,0],[4,4]],
+            'O': [[0,1],[0,2],[0,3],[1,0],[1,4],[2,0],[2,4],[3,0],[3,4],[4,1],[4,2],[4,3]],
+            'P': [[0,0],[0,1],[0,2],[0,3],[1,0],[1,4],[2,0],[2,1],[2,2],[2,3],[3,0],[4,0]],
+            'Q': [[0,1],[0,2],[0,3],[1,0],[1,4],[2,0],[2,4],[3,0],[3,3],[3,4],[4,1],[4,2],[4,4]],
+            'R': [[0,0],[0,1],[0,2],[0,3],[1,0],[1,4],[2,0],[2,1],[2,2],[2,3],[3,0],[3,3],[4,0],[4,4]],
+            'S': [[0,1],[0,2],[0,3],[1,0],[2,1],[2,2],[2,3],[3,4],[4,0],[4,1],[4,2]],
+            'T': [[0,0],[0,1],[0,2],[0,3],[0,4],[1,2],[2,2],[3,2],[4,2]],
+            'U': [[0,0],[0,4],[1,0],[1,4],[2,0],[2,4],[3,0],[3,4],[4,1],[4,2],[4,3]],
+            'V': [[0,0],[0,4],[1,0],[1,4],[2,0],[2,4],[3,1],[3,3],[4,2]],
+            'W': [[0,0],[0,4],[1,0],[1,4],[2,0],[2,2],[2,4],[3,0],[3,2],[3,4],[4,1],[4,3]],
+            'X': [[0,0],[0,4],[1,1],[1,3],[2,2],[3,1],[3,3],[4,0],[4,4]],
+            'Y': [[0,0],[0,4],[1,1],[1,3],[2,2],[3,2],[4,2]],
+            'Z': [[0,0],[0,1],[0,2],[0,3],[0,4],[1,3],[2,2],[3,1],[4,0],[4,1],[4,2],[4,3],[4,4]],
+            ' ': []
+        };
+
+        // ========== WORD LISTS ==========
+        // 2-letter words for youngest explorers
+        const WORDS_2 = ["go","up","no","hi","me","we","do","am","an","at","be","by","he","if","in","is","it","my","of","on","or","so","to","us","ax","ox","oh"];
+
+        const WORDS = {
+            0: ["cat","dog","run","sky","box","map","hat","pen","bed","car","bus","fly","hot","new","old","day","way","man","use","now","say","get","has","him","how","let","may","own","put","try","big","cup","red","sun","top","set","cut","bit","fan","fog","gem","hop","ice","jam","kit","log","mud","net","oak","pin","rug","saw","tin","van","wax","yak","zip","arm","dip","elm"],
+            1: ["star","fire","wave","jump","fast","slow","hero","dark","glow","beam","ship","zone","core","burn","fade","flow","grow","keep","mind","play","safe","turn","unit","view","warm","zero","bold","calm","deep","edge","fury","haze","iron","jade","keen","lime","mist","neon","opal","peak","rift","sage","tide","veil","apex","blaze","chill","drift","ember","frost","gleam","hover","lock","mars","nova","orb","pulse","ray"],
+            2: ["planet","rocket","shield","engine","turbo","comet","orbit","laser","galaxy","nebula","plasma","photon","cosmic","voyage","system","energy","launch","meteor","signal","target","beacon","cipher","debris","fusion","hazard","impact","matrix","patrol","quasar","rescue","sector","threat","vector","aurora","breach","cobalt","deploy","enigma","filter","global","hybrid","intake","jammer","linear","module","neural","output","praxis","pulsar","reflex","sensor","splice","tremor","uplink","vortex","wraith","zenith","zephyr"],
+            3: ["asteroid","starship","wormhole","explorer","supernova","radiation","teleport","guardian","alliance","blackout","campaign","decryption","escalate","firewall","gridlock","hologram","infantry","jettison","knockout","mainframe","navigate","override","protocol","quantify","sabotage","tactical","umbrella","velocity","watchdog","antimatter","cybernetic","deflector","encounter","frequency","hyperdrive","intercept","labyrinth","magnitude","neutronic","operation","perimeter","recompile","terminate","ultrawave","vaporize","algorithm","bandwidth"],
+            4: ["constellation","interstellar","acceleration","gravitational","electromagnetic","thermonuclear","reconnaissance","counterattack","extraordinary","unprecedented","infrastructure","international","surveillance","communication","revolutionary","configuration","investigation","comprehensive","approximately","simultaneously","authentication","circumference","decontaminate","extraterrestrial","fundamentally","hallucination","identification","metamorphosis","nanotechnology","perpendicular","quintessential","rehabilitate","stratospheric","thermodynamics","unconventional","vulnerability"]
+        };
+
+        const BOSS_WORDS = ["SHIELDS MAXIMUM","QUANTUM BREACH","WARP INITIATED","CORE CRITICAL","SYSTEMS FAILING","ENGAGE HYPERDRIVE","FULL POWER MODE","DEFENSE OVERRIDE","SECTOR LOCKDOWN","EMERGENCY WARP"];
+
+        // ========== DESTINATIONS ==========
+        const DESTINATIONS = [
+            { name: 'MOON', waves: 5, color: 0xcccccc, size: 3, emissiveColor: 0x444444, rings: false },
+            { name: 'MARS', waves: 5, color: 0xff4422, size: 4, emissiveColor: 0x661100, rings: false },
+            { name: 'VENUS', waves: 5, color: 0xffcc44, size: 4.5, emissiveColor: 0x664400, rings: false },
+            { name: 'JUPITER', waves: 7, color: 0xddaa66, size: 8, emissiveColor: 0x553300, rings: false },
+            { name: 'SATURN', waves: 7, color: 0xeecc88, size: 7, emissiveColor: 0x554400, rings: true },
+            { name: 'NEPTUNE', waves: 7, color: 0x4466ff, size: 5, emissiveColor: 0x112266, rings: false },
+            { name: 'PLUTO', waves: 10, color: 0x8888aa, size: 2, emissiveColor: 0x333344, rings: false },
+            { name: 'PROXIMA B', waves: 10, color: 0x44ff88, size: 5, emissiveColor: 0x116633, rings: false }
+        ];
+
+        // ========== DIFFICULTY SETTINGS ==========
+        const DIFFICULTY = {
+            EXPLORER: { enemySpeed: 0.015, hp: 10, label: 'EXPLORER', wordTierOffset: -2, enemyCountMult: 0.4 },
+            CADET: { enemySpeed: 0.025, hp: 7, label: 'CADET', wordTierOffset: -1, enemyCountMult: 0.7 },
+            PILOT: { enemySpeed: 0.04, hp: 5, label: 'PILOT', wordTierOffset: 0, enemyCountMult: 1.0 },
+            COMMANDER: { enemySpeed: 0.06, hp: 3, label: 'COMMANDER', wordTierOffset: 1, enemyCountMult: 1.3 }
+        };
+
+        // ========== UTILITY FUNCTIONS ==========
+        const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+        // ========== AUDIO SYSTEM ==========
+        let audioCtx = null;
+        let masterVolume = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterVolume = audioCtx.createGain();
+            masterVolume.gain.value = 0.3;
+            masterVolume.connect(audioCtx.destination);
+        }
+
+        function playSound(type) {
+            if (!audioCtx || !soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const now = audioCtx.currentTime;
+
+            switch(type) {
+                case 'keystroke': {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.value = 800 + Math.random() * 200;
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                    osc.connect(gain);
+                    gain.connect(masterVolume);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                    break;
+                }
+                case 'wordComplete': {
+                    [0, 0.06, 0.12].forEach((delay, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = [523, 659, 784][i];
+                        gain.gain.setValueAtTime(0.15, now + delay);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.15);
+                        osc.connect(gain);
+                        gain.connect(masterVolume);
+                        osc.start(now + delay);
+                        osc.stop(now + delay + 0.15);
+                    });
+                    break;
+                }
+                case 'explosion': {
+                    const bufferSize = audioCtx.sampleRate * 0.3;
+                    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2);
+                    }
+                    const noise = audioCtx.createBufferSource();
+                    noise.buffer = buffer;
+                    const gain = audioCtx.createGain();
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 500;
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(masterVolume);
+                    noise.start(now);
+                    noise.stop(now + 0.3);
+                    break;
+                }
+                case 'damage': {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.value = 80;
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                    osc.connect(gain);
+                    gain.connect(masterVolume);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                    break;
+                }
+                case 'combo': {
+                    [0, 0.04, 0.08, 0.12].forEach((delay, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = 440 * Math.pow(2, (i * 3) / 12);
+                        gain.gain.setValueAtTime(0.1, now + delay);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.1);
+                        osc.connect(gain);
+                        gain.connect(masterVolume);
+                        osc.start(now + delay);
+                        osc.stop(now + delay + 0.1);
+                    });
+                    break;
+                }
+                case 'powerup': {
+                    for (let i = 0; i < 6; i++) {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = 300 + i * 150;
+                        const delay = i * 0.05;
+                        gain.gain.setValueAtTime(0.08, now + delay);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.2);
+                        osc.connect(gain);
+                        gain.connect(masterVolume);
+                        osc.start(now + delay);
+                        osc.stop(now + delay + 0.2);
+                    }
+                    break;
+                }
+                case 'bossAlert': {
+                    const osc1 = audioCtx.createOscillator();
+                    const osc2 = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc1.type = 'sine';
+                    osc1.frequency.setValueAtTime(60, now);
+                    osc1.frequency.linearRampToValueAtTime(120, now + 0.8);
+                    osc2.type = 'sawtooth';
+                    osc2.frequency.setValueAtTime(100, now);
+                    osc2.frequency.linearRampToValueAtTime(300, now + 0.8);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.2, now + 0.4);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+                    osc1.connect(gain);
+                    osc2.connect(gain);
+                    gain.connect(masterVolume);
+                    osc1.start(now);
+                    osc2.start(now);
+                    osc1.stop(now + 0.8);
+                    osc2.stop(now + 0.8);
+                    break;
+                }
+                case 'arrival': {
+                    [261, 329, 392, 523].forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = freq;
+                        gain.gain.setValueAtTime(0.12, now + i * 0.05);
+                        gain.gain.linearRampToValueAtTime(0.15, now + 0.3);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+                        osc.connect(gain);
+                        gain.connect(masterVolume);
+                        osc.start(now + i * 0.05);
+                        osc.stop(now + 1.5);
+                    });
+                    break;
+                }
+            }
+        }
+
+        // ========== GAME STATE ==========
+        let gameState = 'MENU';
+        let currentDifficulty = DIFFICULTY.PILOT;
+        let playerName = '';
+        let score = 0;
+        let wave = 0;
+        let hp = 5;
+        let combo = 0;
+        let totalChars = 0;
+        let correctChars = 0;
+        let startTime = null;
+        let currentTarget = null;
+        let typedBuffer = '';
+        let enemies = [];
+        let particles = [];
+        let powerUps = [];
+        let damageFlashAlpha = 0;
+        let cameraShakeTime = 0;
+        let cameraShakeIntensity = 0;
+        let mouseX = 0;
+        let mouseY = 0;
+        let starSpeed = 0.08;
+        let accuracy = 100;
+        let wpm = 0;
+        let comboPopups = [];
+        let waveAnnounceTime = 0;
+        let bossHealthBars = [];
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+        let slowMoTimer = 0;
+        let closestEnemyZ = -200;
+
+        // Destination system
+        let currentDestIndex = 0;
+        let wavesAtDest = 0;
+        let planetMesh = null;
+        let planetGlow = null;
+        let planetRings = null;
+        let planetLight = null;
+        let arrivalCelebration = false;
+        let arrivalTimer = 0;
+
+        // Session best stats
+        let sessionBest = { score: 0, wave: 0, wpm: 0, combo: 0 };
+
+        // ========== THREE.JS SETUP ==========
+        const canvas = document.createElement('canvas');
+        document.body.insertBefore(canvas, document.getElementById('hudCanvas'));
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x000814);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 10;
+
+        // ========== LIGHTS ==========
+        const ambientLight = new THREE.AmbientLight(0x334466, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 10, 5);
+        dirLight.castShadow = true;
+        dirLight.shadow.camera.left = -50;
+        dirLight.shadow.camera.right = 50;
+        dirLight.shadow.camera.top = 50;
+        dirLight.shadow.camera.bottom = -50;
+        scene.add(dirLight);
+
+        // ========== STARFIELD ==========
+        let starPositions, starColors, starGeo, starMaterial, starMesh;
+        function initStarfield() {
+            const starCount = 3000;
+            starPositions = new Float32Array(starCount * 3);
+            starColors = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount; i++) {
+                starPositions[i * 3] = (Math.random() - 0.5) * 200;
+                starPositions[i * 3 + 1] = (Math.random() - 0.5) * 200;
+                starPositions[i * 3 + 2] = -Math.random() * 200;
+                const b = 0.3 + Math.random() * 0.7;
+                starColors[i * 3] = b;
+                starColors[i * 3 + 1] = b;
+                starColors[i * 3 + 2] = b;
+            }
+            starGeo = new THREE.BufferGeometry();
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+            starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+            starMaterial = new THREE.PointsMaterial({ size: 0.3, vertexColors: true });
+            starMesh = new THREE.Points(starGeo, starMaterial);
+            scene.add(starMesh);
+        }
+        initStarfield();
+
+        // ========== NEBULA LAYERS ==========
+        function createNebula() {
+            const nebColors = [
+                [0.2, 0.1, 0.3],
+                [0.1, 0.15, 0.3],
+                [0.1, 0.25, 0.25]
+            ];
+            nebColors.forEach((col, idx) => {
+                const geo = new THREE.PlaneGeometry(300, 300);
+                const mat = new THREE.MeshBasicMaterial({
+                    color: new THREE.Color(col[0], col[1], col[2]),
+                    transparent: true,
+                    opacity: 0.04 + idx * 0.02
+                });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.z = -150 + idx * 30;
+                mesh.userData.nebulaDrift = Math.random() * 0.3;
+                mesh.userData.nebulaDriftDir = Math.random() > 0.5 ? 1 : -1;
+                scene.add(mesh);
+            });
+        }
+        createNebula();
+
+        // ========== HELPER: CREATE 3D LETTER ==========
+        function create3DLetter(char, color, tier) {
+            const group = new THREE.Group();
+            const fontData = PIXEL_FONT[char.toUpperCase()] || [];
+            const blockSize = 0.10;
+
+            const material = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                emissive: color,
+                emissiveIntensity: 1.0,
+                metalness: 0.1,
+                roughness: 0.2
+            });
+
+            fontData.forEach(([row, col]) => {
+                const geo = new THREE.BoxGeometry(blockSize, blockSize, blockSize);
+                const mesh = new THREE.Mesh(geo, material.clone());
+                mesh.position.x = (col - 2) * blockSize * 1.2;
+                mesh.position.y = (2.5 - row) * blockSize * 1.2;
+                mesh.castShadow = true;
+                group.add(mesh);
+            });
+
+            return group;
+        }
+
+        // ========== HELPER: CREATE ENEMY WORD ==========
+        function createEnemyWord(wordStr, tier) {
+            const wordGroup = new THREE.Group();
+            const colors = [
+                0x00ff88,
+                0x00ccff,
+                0xffaa00,
+                0xff4444,
+                0xff00ff
+            ];
+            const color = colors[Math.min(tier, 4)];
+
+            // Meteor core sphere
+            const baseRadius = 0.4 + tier * 0.1;
+            const coreGeo = new THREE.SphereGeometry(baseRadius, 16, 16);
+            const coreMat = new THREE.MeshStandardMaterial({
+                color: color,
+                emissive: color,
+                emissiveIntensity: 0.8,
+                metalness: 0.3,
+                roughness: 0.4,
+                transparent: true
+            });
+            const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+            wordGroup.add(coreMesh);
+
+            // Outer glow sphere (BackSide trick)
+            const glowGeo = new THREE.SphereGeometry(baseRadius * 1.6, 16, 16);
+            const glowMat = new THREE.MeshBasicMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.15,
+                side: THREE.BackSide
+            });
+            const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+            wordGroup.add(glowMesh);
+
+            // Rocky surface bumps (small offset spheres for meteor look)
+            for (let i = 0; i < 8; i++) {
+                const bumpSize = baseRadius * (0.2 + Math.random() * 0.25);
+                const bumpGeo = new THREE.SphereGeometry(bumpSize, 6, 6);
+                const bumpMat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color(color).lerp(new THREE.Color(0x332211), 0.5),
+                    emissive: color,
+                    emissiveIntensity: 0.3,
+                    roughness: 0.8
+                });
+                const bump = new THREE.Mesh(bumpGeo, bumpMat);
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                bump.position.set(
+                    Math.sin(phi) * Math.cos(theta) * baseRadius * 0.8,
+                    Math.sin(phi) * Math.sin(theta) * baseRadius * 0.8,
+                    Math.cos(phi) * baseRadius * 0.8
+                );
+                wordGroup.add(bump);
+            }
+
+            const light = new THREE.PointLight(color, 1.2, 25);
+            wordGroup.add(light);
+            wordGroup.userData.light = light;
+
+            wordGroup.position.x = (Math.random() - 0.5) * 16;
+            wordGroup.position.y = (Math.random() - 0.5) * 8;
+            wordGroup.position.z = -80 - Math.random() * 30;
+
+            wordGroup.userData.word = wordStr;
+            wordGroup.userData.tier = tier;
+            wordGroup.userData.typed = '';
+            wordGroup.userData.typedLetters = new Set();
+            wordGroup.userData.health = wordStr.length;
+            wordGroup.userData.isBoss = false;
+            wordGroup.userData.fadeIn = 0;
+            wordGroup.userData.baseScale = 0.5 + (wordStr.length / 15) * 1.0;
+            wordGroup.userData.targetScale = 0.5 + (wordStr.length / 15) * 1.0;
+            wordGroup.userData.meteorColor = color;
+
+            // Orbital parameters
+            wordGroup.userData.orbitAngle = Math.random() * Math.PI * 2;
+            wordGroup.userData.orbitRadius = 18 + Math.random() * 14;
+            wordGroup.userData.orbitSpeed = (0.3 + Math.random() * 0.4) * (Math.random() < 0.5 ? 1 : -1);
+            wordGroup.userData.orbitInclination = (Math.random() - 0.5) * 1.2;
+            wordGroup.userData.orbitDecay = currentDifficulty.enemySpeed * 0.35;
+            wordGroup.userData.orbitYOffset = (Math.random() - 0.5) * 6;
+
+            scene.add(wordGroup);
+            return wordGroup;
+        }
+
+        // ========== HELPER: CREATE DESTINATION PLANET ==========
+        function createDestinationPlanet(destIndex) {
+            const dest = DESTINATIONS[destIndex];
+            if (!dest) return;
+
+            if (planetMesh) {
+                scene.remove(planetMesh);
+                planetMesh.geometry.dispose();
+                planetMesh.material.dispose();
+            }
+            if (planetGlow) {
+                scene.remove(planetGlow);
+                planetGlow.geometry.dispose();
+                planetGlow.material.dispose();
+            }
+            if (planetRings) {
+                scene.remove(planetRings);
+                planetRings.geometry.dispose();
+                planetRings.material.dispose();
+                planetRings = null;
+            }
+            if (planetLight) {
+                scene.remove(planetLight);
+                planetLight = null;
+            }
+
+            const geo = new THREE.SphereGeometry(dest.size, 32, 32);
+            const mat = new THREE.MeshStandardMaterial({
+                color: dest.color,
+                emissive: dest.emissiveColor,
+                emissiveIntensity: 0.3,
+                roughness: 0.8,
+                metalness: 0.1
+            });
+            planetMesh = new THREE.Mesh(geo, mat);
+            planetMesh.position.set(0, 0, -45);
+            scene.add(planetMesh);
+
+            if (dest.name === 'MOON') {
+                const craterData = [
+                    { lat: 0.3, lng: 0.5, size: 0.35 },
+                    { lat: -0.4, lng: 1.2, size: 0.5 },
+                    { lat: 0.8, lng: 2.0, size: 0.25 },
+                    { lat: -0.2, lng: 3.0, size: 0.6 },
+                    { lat: 0.6, lng: 4.0, size: 0.3 },
+                    { lat: -0.7, lng: 0.8, size: 0.4 },
+                    { lat: 0.1, lng: 2.5, size: 0.45 },
+                    { lat: -0.5, lng: 4.5, size: 0.35 },
+                    { lat: 0.9, lng: 3.5, size: 0.2 },
+                    { lat: -0.1, lng: 5.5, size: 0.5 },
+                    { lat: 0.4, lng: 1.8, size: 0.3 },
+                    { lat: -0.6, lng: 3.8, size: 0.4 },
+                    { lat: 0.2, lng: 5.0, size: 0.25 },
+                    { lat: -0.8, lng: 2.3, size: 0.35 },
+                ];
+                craterData.forEach(c => {
+                    const craterGeo = new THREE.CircleGeometry(Math.max(0.01, c.size), 16);
+                    const craterMat = new THREE.MeshStandardMaterial({
+                        color: 0x888888,
+                        emissive: 0x222222,
+                        emissiveIntensity: 0.1,
+                        roughness: 1.0,
+                        metalness: 0.0,
+                        side: THREE.DoubleSide
+                    });
+                    const crater = new THREE.Mesh(craterGeo, craterMat);
+                    const r = dest.size * 1.005;
+                    const x = r * Math.cos(c.lat) * Math.cos(c.lng);
+                    const y = r * Math.sin(c.lat);
+                    const z = r * Math.cos(c.lat) * Math.sin(c.lng);
+                    crater.position.set(x, y, z);
+                    crater.lookAt(0, 0, 0);
+                    planetMesh.add(crater);
+                });
+
+                const mareData = [
+                    { lat: 0.15, lng: 0.3, size: 1.0 },
+                    { lat: -0.3, lng: 1.5, size: 0.8 },
+                    { lat: 0.5, lng: 3.2, size: 1.2 },
+                ];
+                mareData.forEach(m => {
+                    const mareGeo = new THREE.CircleGeometry(Math.max(0.01, m.size), 24);
+                    const mareMat = new THREE.MeshStandardMaterial({
+                        color: 0x666677,
+                        emissive: 0x111122,
+                        emissiveIntensity: 0.05,
+                        roughness: 1.0,
+                        metalness: 0.0,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.6
+                    });
+                    const mare = new THREE.Mesh(mareGeo, mareMat);
+                    const r = dest.size * 1.003;
+                    const x = r * Math.cos(m.lat) * Math.cos(m.lng);
+                    const y = r * Math.sin(m.lat);
+                    const z = r * Math.cos(m.lat) * Math.sin(m.lng);
+                    mare.position.set(x, y, z);
+                    mare.lookAt(0, 0, 0);
+                    planetMesh.add(mare);
+                });
+
+                mat.color.setHex(0xddddcc);
+                mat.emissive.setHex(0x333322);
+            }
+
+            const glowGeo = new THREE.SphereGeometry(dest.size * 1.15, 24, 24);
+            const glowMat = new THREE.MeshBasicMaterial({
+                color: dest.color,
+                side: THREE.BackSide,
+                transparent: true,
+                opacity: 0.12
+            });
+            planetGlow = new THREE.Mesh(glowGeo, glowMat);
+            planetGlow.position.copy(planetMesh.position);
+            scene.add(planetGlow);
+
+            if (dest.rings) {
+                const ringGeo = new THREE.RingGeometry(dest.size * 1.3, dest.size * 2.0, 64);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: 0xccaa66,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.4
+                });
+                planetRings = new THREE.Mesh(ringGeo, ringMat);
+                planetRings.position.copy(planetMesh.position);
+                planetRings.rotation.x = Math.PI * 0.4;
+                scene.add(planetRings);
+            }
+
+            // Create planet light for tinting
+            planetLight = new THREE.PointLight(dest.color, 0, 50);
+            planetLight.position.copy(planetMesh.position);
+            scene.add(planetLight);
+        }
+
+        // ========== HELPER: SHATTER ENEMY (METEOR EXPLOSION) ==========
+        function shatterEnemy(enemy) {
+            const tier = enemy.userData.tier;
+            const colors = [0x00ff88, 0x00ccff, 0xffaa00, 0xff4444, 0xff00ff];
+            const color = colors[Math.min(tier, 4)];
+            const currentScale = enemy.scale.x;
+
+            // Big bright flash — scales with how inflated the meteor was
+            const flashGeo = new THREE.SphereGeometry(1.5 * currentScale, 12, 12);
+            const flashMat = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.8
+            });
+            const flash = new THREE.Mesh(flashGeo, flashMat);
+            flash.position.copy(enemy.position);
+            scene.add(flash);
+            particles.push({ mesh: flash, lifespan: 0.35, life: 0, scaleVel: 12 });
+
+            // Colored expanding ring
+            const ringGeo = new THREE.RingGeometry(0.1, 0.5, 24);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.7,
+                side: THREE.DoubleSide
+            });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.position.copy(enemy.position);
+            ring.lookAt(camera.position);
+            scene.add(ring);
+            particles.push({ mesh: ring, lifespan: 0.5, life: 0, scaleVel: 20 });
+
+            // Explosion light
+            const explosionLight = new THREE.PointLight(color, 2 + currentScale, 40);
+            explosionLight.position.copy(enemy.position);
+            scene.add(explosionLight);
+            particles.push({ light: explosionLight, lifespan: 0.5, life: 0, intensity: 2 + currentScale });
+
+            // Meteor rock fragments — fly outward in all directions
+            const fragmentCount = 12 + Math.floor(currentScale * 6);
+            for (let i = 0; i < fragmentCount; i++) {
+                const size = 0.08 + Math.random() * 0.15 * currentScale;
+                const fragGeo = new THREE.DodecahedronGeometry(size, 0);
+                const fragMat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color(color).lerp(new THREE.Color(0xff6600), Math.random() * 0.5),
+                    emissive: color,
+                    emissiveIntensity: 1.0 + Math.random(),
+                    roughness: 0.6,
+                    transparent: true
+                });
+                const frag = new THREE.Mesh(fragGeo, fragMat);
+                frag.position.copy(enemy.position);
+                scene.add(frag);
+
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const speed = 3 + Math.random() * 5;
+                const vel = new THREE.Vector3(
+                    Math.sin(phi) * Math.cos(theta) * speed,
+                    Math.sin(phi) * Math.sin(theta) * speed,
+                    Math.cos(phi) * speed
+                );
+                const spin = new THREE.Vector3(
+                    (Math.random() - 0.5) * 15,
+                    (Math.random() - 0.5) * 15,
+                    (Math.random() - 0.5) * 15
+                );
+
+                particles.push({
+                    mesh: frag,
+                    velocity: vel,
+                    spin: spin,
+                    lifespan: 0.8 + Math.random() * 0.4,
+                    life: 0,
+                    scale: 1.0
+                });
+            }
+
+            // Ember trail particles (small glowing dots)
+            const emberCount = 8 + Math.floor(currentScale * 4);
+            for (let i = 0; i < emberCount; i++) {
+                const emberGeo = new THREE.SphereGeometry(0.04, 4, 4);
+                const emberMat = new THREE.MeshBasicMaterial({
+                    color: new THREE.Color().setHSL(0.05 + Math.random() * 0.1, 1, 0.6),
+                    transparent: true
+                });
+                const ember = new THREE.Mesh(emberGeo, emberMat);
+                ember.position.copy(enemy.position);
+                scene.add(ember);
+
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 6,
+                    (Math.random() - 0.5) * 6,
+                    (Math.random() - 0.5) * 4
+                );
+                particles.push({ mesh: ember, velocity: vel, lifespan: 0.5 + Math.random() * 0.3, life: 0 });
+            }
+
+            // Combo spark ring
+            if (combo >= 5) {
+                const sparkCount = 6 + Math.floor(Math.random() * 4);
+                for (let i = 0; i < sparkCount; i++) {
+                    const sparkGeo = new THREE.SphereGeometry(0.06, 6, 6);
+                    const sparkMat = new THREE.MeshBasicMaterial({
+                        color: new THREE.Color().setHSL(0.12 + Math.random() * 0.08, 1, 0.7),
+                        transparent: true
+                    });
+                    const spark = new THREE.Mesh(sparkGeo, sparkMat);
+                    spark.position.copy(enemy.position);
+                    scene.add(spark);
+
+                    const angle = (i / sparkCount) * Math.PI * 2;
+                    const speed = 4 + Math.random() * 3;
+                    particles.push({
+                        mesh: spark,
+                        velocity: new THREE.Vector3(Math.cos(angle) * speed, Math.sin(angle) * speed, (Math.random() - 0.5) * 2),
+                        lifespan: 0.4,
+                        life: 0
+                    });
+                }
+            }
+
+            cameraShakeTime = 0.25;
+            cameraShakeIntensity = 0.3 + currentScale * 0.1;
+
+            scene.remove(enemy);
+            enemies = enemies.filter(e => e !== enemy);
+        }
+
+        // ========== HELPER: GET TIER ==========
+        function getTierForWave(w) {
+            const baseWave = Math.max(0, w - 1 + currentDifficulty.wordTierOffset);
+            if (baseWave <= 2) return 0;
+            if (baseWave <= 5) return 1;
+            if (baseWave <= 9) return 2;
+            if (baseWave <= 14) return 3;
+            return 4;
+        }
+
+        // EXPLORER: destination-based max word length
+        // Moon=2, Mars=2-3, Venus=2-3, Jupiter=3-4, Saturn=3-4, Neptune=4-5, Pluto=5-6, Proxima B=6+
+        const EXPLORER_DEST_LENGTHS = [
+            { min: 2, max: 2 },   // Moon — only 2-letter
+            { min: 2, max: 3 },   // Mars — 2-3 letter
+            { min: 2, max: 3 },   // Venus — 2-3 letter
+            { min: 3, max: 4 },   // Jupiter — 3-4 letter
+            { min: 3, max: 4 },   // Saturn — 3-4 letter
+            { min: 4, max: 5 },   // Neptune — 4-5 letter
+            { min: 4, max: 6 },   // Pluto — 4-6 letter
+            { min: 5, max: 7 }    // Proxima B — 5-7 letter
+        ];
+
+        function getExplorerWordList(destIndex) {
+            const range = EXPLORER_DEST_LENGTHS[Math.min(destIndex, EXPLORER_DEST_LENGTHS.length - 1)];
+            let pool = [];
+            // 2-letter words
+            if (range.min <= 2 && range.max >= 2) {
+                pool = pool.concat(WORDS_2);
+            }
+            // Pull from all tiers, filter by length
+            for (let t = 0; t <= 4; t++) {
+                WORDS[t].forEach(w => {
+                    if (w.length >= range.min && w.length <= range.max) {
+                        pool.push(w);
+                    }
+                });
+            }
+            // Deduplicate
+            return [...new Set(pool)];
+        }
+
+        // ========== HELPER: SPAWN WAVE ==========
+        function spawnWave() {
+            wave++;
+            wavesAtDest++;
+            const baseEnemyCount = Math.floor(5 + wave * 2);
+            const enemyCount = Math.floor(baseEnemyCount * currentDifficulty.enemyCountMult);
+            const tier = getTierForWave(wave);
+            starSpeed = 0.08;
+            waveAnnounceTime = 3;
+
+            const dest = DESTINATIONS[currentDestIndex];
+            if (!dest) return;
+
+            if (wavesAtDest >= dest.waves) {
+                arrivalCelebration = true;
+                arrivalTimer = 4;
+                playSound('arrival');
+                return;
+            }
+
+            if (!planetMesh) {
+                createDestinationPlanet(currentDestIndex);
+            }
+
+            let isBoss = (wave % 5 === 0);
+
+            if (isBoss) {
+                playSound('bossAlert');
+                const bossWords = [BOSS_WORDS[Math.floor(Math.random() * BOSS_WORDS.length)],
+                                   BOSS_WORDS[Math.floor(Math.random() * BOSS_WORDS.length)],
+                                   BOSS_WORDS[Math.floor(Math.random() * BOSS_WORDS.length)]];
+                bossWords.forEach((wordStr, idx) => {
+                    const enemy = createEnemyWord(wordStr, 4);
+                    enemy.userData.isBoss = true;
+                    enemy.userData.bossHealth = wordStr.length;
+                    enemy.userData.bossIndex = idx;
+                    enemy.position.x = (idx - 1) * 4;
+                    enemy.position.y = 0;
+                    enemy.position.z = -70;
+                    enemies.push(enemy);
+                });
+                bossHealthBars = [];
+            } else {
+                const usedWords = new Set();
+                // EXPLORER uses destination-based word lengths instead of tier
+                const isExplorer = (currentDifficulty === DIFFICULTY.EXPLORER);
+                const wordList = isExplorer ? getExplorerWordList(currentDestIndex) : WORDS[tier];
+                for (let i = 0; i < enemyCount; i++) {
+                    let word;
+                    let pickAttempts = 0;
+                    do {
+                        word = wordList[Math.floor(Math.random() * wordList.length)];
+                        pickAttempts++;
+                    } while (usedWords.has(word) && pickAttempts < 20);
+                    usedWords.add(word);
+
+                    const enemy = createEnemyWord(word, tier);
+
+                    // Distribute orbital angles evenly with some jitter
+                    enemy.userData.orbitAngle = (i / enemyCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+                    // Vary orbit radii across enemies
+                    enemy.userData.orbitRadius = 16 + (i % 3) * 6 + Math.random() * 4;
+
+                    // Set initial scale — shorter words are smaller, longer words are bigger
+                    const wordScale = 0.4 + (word.length / 12) * 0.8;
+                    enemy.userData.baseScale = wordScale;
+                    enemy.userData.targetScale = wordScale;
+                    enemy.scale.set(wordScale, wordScale, wordScale);
+
+                    // Position will be computed in the game loop from orbital params
+                    // but set an initial position so it doesn't flash at origin
+                    const pCenter = planetMesh ? planetMesh.position : new THREE.Vector3(0, 0, -45);
+                    const a = enemy.userData.orbitAngle;
+                    const r = enemy.userData.orbitRadius;
+                    const inc = enemy.userData.orbitInclination;
+                    enemy.position.set(
+                        pCenter.x + Math.cos(a) * r,
+                        pCenter.y + Math.sin(a) * Math.sin(inc) * r * 0.4 + enemy.userData.orbitYOffset,
+                        pCenter.z + Math.sin(a) * Math.cos(inc) * r
+                    );
+
+                    enemies.push(enemy);
+                }
+            }
+        }
+
+        // ========== HELPER: LOCK TARGET ==========
+        function lockTarget(firstLetter) {
+            firstLetter = firstLetter.toUpperCase();
+            const candidates = enemies.filter(e => !e.userData.isBoss && e.userData.word.toUpperCase().startsWith(firstLetter));
+            if (candidates.length > 0) {
+                currentTarget = candidates[0];
+                typedBuffer = firstLetter;
+                currentTarget.userData.typedLetters.add(0);
+                highlightTypedLetters();
+            }
+        }
+
+        // ========== HELPER: INFLATE METEOR ON KEYSTROKES ==========
+        function highlightTypedLetters() {
+            if (!currentTarget) return;
+            const word = currentTarget.userData.word.toUpperCase();
+            const progress = typedBuffer.length / word.length;
+
+            // Scale meteor from 1.0 to 2.5x as letters are typed (balloon inflate)
+            const newScale = 1.0 + progress * 1.5;
+            currentTarget.userData.targetScale = newScale;
+
+            // Intensify glow and shift color toward white as it inflates
+            currentTarget.traverse((child) => {
+                if (child.isMesh && child.material) {
+                    if (child.material.isMeshStandardMaterial) {
+                        child.material.emissiveIntensity = 0.8 + progress * 1.5;
+                        const baseColor = new THREE.Color(currentTarget.userData.meteorColor);
+                        child.material.emissive.copy(baseColor.lerp(new THREE.Color(0xffffff), progress * 0.6));
+                    }
+                    if (child.material.side === THREE.BackSide) {
+                        child.material.opacity = 0.15 + progress * 0.35;
+                    }
+                }
+            });
+
+            // Intensify the point light
+            if (currentTarget.userData.light) {
+                currentTarget.userData.light.intensity = 1.2 + progress * 3;
+                currentTarget.userData.light.distance = 25 + progress * 20;
+            }
+        }
+
+        // ========== HUD CANVAS ==========
+        const hudCanvas = document.getElementById('hudCanvas');
+        const hudCtx = hudCanvas.getContext('2d');
+
+        function resizeHUD() {
+            hudCanvas.width = window.innerWidth;
+            hudCanvas.height = window.innerHeight;
+        }
+        resizeHUD();
+
+        function drawSpeakerIcon(x, y, size) {
+            hudCtx.save();
+            hudCtx.translate(x, y);
+            hudCtx.strokeStyle = soundEnabled ? '#00ff88' : '#ff4444';
+            hudCtx.lineWidth = 2;
+            hudCtx.fillStyle = soundEnabled ? 'rgba(0, 255, 136, 0.3)' : 'rgba(255, 68, 68, 0.3)';
+
+            // Speaker cone
+            hudCtx.beginPath();
+            hudCtx.moveTo(-size/2, size/3);
+            hudCtx.lineTo(0, 0);
+            hudCtx.lineTo(0, size/2);
+            hudCtx.lineTo(-size/2, size/3);
+            hudCtx.fill();
+            hudCtx.stroke();
+
+            // Sound waves
+            if (soundEnabled) {
+                hudCtx.beginPath();
+                hudCtx.arc(size/4, size/4, size/3, 0, Math.PI * 2);
+                hudCtx.stroke();
+                hudCtx.beginPath();
+                hudCtx.arc(size/4, size/4, size/2, 0, Math.PI * 2);
+                hudCtx.stroke();
+            } else {
+                // X through speaker
+                hudCtx.beginPath();
+                hudCtx.moveTo(size/3, -size/4);
+                hudCtx.lineTo(-size/3, size/3);
+                hudCtx.moveTo(-size/3, -size/4);
+                hudCtx.lineTo(size/3, size/3);
+                hudCtx.stroke();
+            }
+
+            hudCtx.restore();
+        }
+
+        function drawDangerVignette(danger) {
+            const gradient = hudCtx.createRadialGradient(
+                hudCanvas.width / 2, hudCanvas.height / 2, 100,
+                hudCanvas.width / 2, hudCanvas.height / 2, Math.max(hudCanvas.width, hudCanvas.height)
+            );
+            gradient.addColorStop(0, 'rgba(255, 0, 0, 0)');
+            gradient.addColorStop(1, `rgba(255, 0, 0, ${danger * 0.4})`);
+
+            hudCtx.fillStyle = gradient;
+            hudCtx.fillRect(0, 0, hudCanvas.width, hudCanvas.height);
+        }
+
+        function drawHUD() {
+            hudCtx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+
+            if (gameState === 'MENU') {
+                return;
+            }
+
+            if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                // Top-left: Score
+                hudCtx.fillStyle = '#00ccff';
+                hudCtx.font = 'bold 20px Courier New';
+                hudCtx.fillText(`SCORE: ${score.toString().padStart(7, '0')}`, 20, 30);
+
+                // Top-center: Wave + Destination
+                hudCtx.fillStyle = '#ffffff';
+                hudCtx.font = 'bold 18px Courier New';
+                hudCtx.textAlign = 'center';
+                const dest = DESTINATIONS[currentDestIndex];
+                const destName = dest ? dest.name : 'UNKNOWN';
+                hudCtx.fillText(`WAVE ${wave.toString().padStart(2, '0')} | DESTINATION: ${destName}`, hudCanvas.width / 2, 30);
+
+                // Progress bar below wave indicator
+                const progressPercent = dest ? wavesAtDest / dest.waves : 0;
+                const barWidth = 200;
+                const barHeight = 6;
+                const barX = hudCanvas.width / 2 - barWidth / 2;
+                const barY = 45;
+
+                hudCtx.fillStyle = '#333333';
+                hudCtx.fillRect(barX, barY, barWidth, barHeight);
+                hudCtx.fillStyle = dest ? `hsl(${dest.color % 360}, 100%, 50%)` : '#00ff88';
+                hudCtx.fillRect(barX, barY, barWidth * progressPercent, barHeight);
+
+                // Top-right: WPM & Accuracy + Speaker icon
+                hudCtx.fillStyle = '#00ff88';
+                hudCtx.font = '16px Courier New';
+                hudCtx.textAlign = 'right';
+                hudCtx.fillText(`WPM: ${Math.floor(wpm)} | ACC: ${Math.floor(accuracy)}%`, hudCanvas.width - 50, 30);
+                drawSpeakerIcon(hudCanvas.width - 25, 15, 12);
+
+                // HP bars (bottom-left)
+                hudCtx.textAlign = 'left';
+                hudCtx.fillStyle = '#ffaa00';
+                hudCtx.font = '14px Courier New';
+                hudCtx.fillText('HP:', 20, hudCanvas.height - 20);
+                for (let i = 0; i < currentDifficulty.hp; i++) {
+                    if (i < hp) {
+                        hudCtx.fillStyle = i < 2 ? '#ff4444' : (i < 3 ? '#ffaa00' : '#00ff88');
+                    } else {
+                        hudCtx.strokeStyle = '#444';
+                        hudCtx.strokeRect(60 + i * 16, hudCanvas.height - 35, 12, 12);
+                        continue;
+                    }
+                    hudCtx.fillRect(60 + i * 16, hudCanvas.height - 35, 12, 12);
+                }
+
+                // Current typed buffer (bottom-center)
+                hudCtx.fillStyle = '#00ccff';
+                hudCtx.font = 'bold 28px Courier New';
+                hudCtx.textAlign = 'center';
+                const bufferText = '> ' + typedBuffer + (Math.floor(Date.now() / 500) % 2 === 0 ? '_' : '');
+                hudCtx.fillText(bufferText, hudCanvas.width / 2, hudCanvas.height - 40);
+
+                // Danger vignette
+                const danger = clamp((-closestEnemyZ + 10) / 15, 0, 1);
+                drawDangerVignette(danger);
+
+                // ===== ENEMY WORD LABELS =====
+                const colorHexStrings = ['#00ff88', '#00ccff', '#ffaa00', '#ff4444', '#ff00ff'];
+
+                const labelPositions = [];
+                enemies.forEach(enemy => {
+                    const fadeAlpha = Math.min(enemy.userData.fadeIn, 1);
+                    if (fadeAlpha === 0) return;
+
+                    const pos3d = new THREE.Vector3();
+                    enemy.getWorldPosition(pos3d);
+
+                    const camDir = new THREE.Vector3();
+                    camera.getWorldDirection(camDir);
+                    const toEnemy = pos3d.clone().sub(camera.position);
+                    if (toEnemy.dot(camDir) < 0) return;
+
+                    const projected = pos3d.clone().project(camera);
+                    const sx = (projected.x * 0.5 + 0.5) * hudCanvas.width;
+                    const sy = (-projected.y * 0.5 + 0.5) * hudCanvas.height;
+
+                    if (sx < -100 || sx > hudCanvas.width + 100 || sy < -50 || sy > hudCanvas.height + 50) return;
+
+                    const dist = pos3d.distanceTo(camera.position);
+                    const fontSize = clamp(Math.floor(800 / dist), 14, 42);
+
+                    labelPositions.push({ enemy, sx, sy, fontSize, dist, fadeAlpha });
+                });
+
+                labelPositions.sort((a, b) => b.dist - a.dist);
+
+                const placedLabels = [];
+                labelPositions.forEach(lp => {
+                    let labelY = lp.sy - lp.fontSize * 0.8;
+                    const word = lp.enemy.userData.word.toUpperCase();
+                    hudCtx.font = `bold ${lp.fontSize}px 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+                    const textWidth = hudCtx.measureText(word).width;
+                    const padding = 8;
+                    const labelW = textWidth + padding * 2;
+                    const labelH = lp.fontSize + padding;
+
+                    for (let attempt = 0; attempt < 10; attempt++) {
+                        let overlaps = false;
+                        for (const placed of placedLabels) {
+                            const overlapX = Math.abs(lp.sx - placed.x) < (labelW + placed.w) / 2;
+                            const overlapY = Math.abs(labelY - placed.y) < (labelH + placed.h) / 2 + 4;
+                            if (overlapX && overlapY) {
+                                labelY = placed.y - (placed.h / 2 + labelH / 2 + 6);
+                                overlaps = true;
+                                break;
+                            }
+                        }
+                        if (!overlaps) break;
+                    }
+
+                    placedLabels.push({ x: lp.sx, y: labelY, w: labelW, h: labelH });
+                    lp.labelY = labelY;
+                });
+
+                labelPositions.forEach(lp => {
+                    const { enemy, sx, fontSize, fadeAlpha } = lp;
+                    const labelY = lp.labelY;
+                    const word = enemy.userData.word.toUpperCase();
+                    const tierColor = colorHexStrings[Math.min(enemy.userData.tier, 4)];
+                    const isTarget = (enemy === currentTarget);
+
+                    hudCtx.font = `bold ${fontSize}px 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+                    hudCtx.textAlign = 'center';
+                    hudCtx.textBaseline = 'middle';
+
+                    const textWidth = hudCtx.measureText(word).width;
+                    const padding = 8;
+                    hudCtx.fillStyle = `rgba(0, 0, 0, ${0.7 * fadeAlpha})`;
+                    const rx = sx - textWidth / 2 - padding;
+                    const ry = labelY - fontSize / 2 - padding / 2;
+                    const rw = textWidth + padding * 2;
+                    const rh = fontSize + padding;
+                    const cornerR = 4;
+                    hudCtx.beginPath();
+                    hudCtx.moveTo(rx + cornerR, ry);
+                    hudCtx.lineTo(rx + rw - cornerR, ry);
+                    hudCtx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + cornerR);
+                    hudCtx.lineTo(rx + rw, ry + rh - cornerR);
+                    hudCtx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - cornerR, ry + rh);
+                    hudCtx.lineTo(rx + cornerR, ry + rh);
+                    hudCtx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - cornerR);
+                    hudCtx.lineTo(rx, ry + cornerR);
+                    hudCtx.quadraticCurveTo(rx, ry, rx + cornerR, ry);
+                    hudCtx.closePath();
+                    hudCtx.fill();
+
+                    if (isTarget) {
+                        hudCtx.strokeStyle = '#00ffff';
+                        hudCtx.lineWidth = 2;
+                        hudCtx.stroke();
+                    }
+
+                    const typedLen = isTarget ? typedBuffer.length : 0;
+                    let charX = sx - textWidth / 2;
+                    for (let i = 0; i < word.length; i++) {
+                        const ch = word[i];
+                        if (i < typedLen) {
+                            hudCtx.fillStyle = `rgba(0, 255, 255, ${fadeAlpha})`;
+                            hudCtx.shadowColor = '#00ffff';
+                            hudCtx.shadowBlur = 8;
+                        } else {
+                            hudCtx.fillStyle = tierColor.replace(')', `, ${fadeAlpha})`).replace('rgb', 'rgba');
+                            hudCtx.shadowColor = tierColor;
+                            hudCtx.shadowBlur = 4;
+                        }
+                        hudCtx.textAlign = 'left';
+                        hudCtx.fillText(ch, charX, labelY);
+                        charX += hudCtx.measureText(ch).width;
+                    }
+                    hudCtx.shadowBlur = 0;
+                    hudCtx.shadowColor = 'transparent';
+                });
+
+                // Targeting reticle
+                if (currentTarget) {
+                    const targetPos = new THREE.Vector3();
+                    currentTarget.getWorldPosition(targetPos);
+                    const screenPos = targetPos.project(camera);
+                    const x = (screenPos.x * 0.5 + 0.5) * hudCanvas.width;
+                    const y = (-screenPos.y * 0.5 + 0.5) * hudCanvas.height;
+
+                    if (x > 0 && x < hudCanvas.width && y > 0 && y < hudCanvas.height) {
+                        hudCtx.strokeStyle = '#00ccff';
+                        hudCtx.lineWidth = 2;
+                        const size = 30;
+                        hudCtx.strokeRect(x - size / 2, y - size / 2, size, size);
+                        hudCtx.fillStyle = 'rgba(0, 204, 255, 0.2)';
+                        hudCtx.fillRect(x - size / 2, y - size / 2, size, size);
+                    }
+                }
+
+                // Combo popups
+                comboPopups = comboPopups.filter(p => {
+                    const alpha = 1 - (p.life / p.lifespan);
+                    hudCtx.fillStyle = `rgba(255, 170, 0, ${alpha})`;
+                    hudCtx.font = `bold ${20 + p.life * 20}px Courier New`;
+                    hudCtx.textAlign = 'center';
+                    hudCtx.fillText(p.text, p.x, p.y - p.life * 50);
+                    p.life += 0.016;
+                    return p.life < p.lifespan;
+                });
+
+                // Wave announcement
+                if (waveAnnounceTime > 0 && !arrivalCelebration) {
+                    const alpha = Math.min(waveAnnounceTime, 1) * Math.max(0, (3 - waveAnnounceTime) / 1);
+                    hudCtx.fillStyle = `rgba(255, 68, 68, ${alpha})`;
+                    hudCtx.font = 'bold 48px Courier New';
+                    hudCtx.textAlign = 'center';
+                    const announceText = (wave % 5 === 0) ? 'BOSS INCOMING' : `WAVE ${wave}`;
+                    hudCtx.fillText(announceText, hudCanvas.width / 2, hudCanvas.height / 2);
+                }
+
+                // Arrival celebration personalized message
+                if (arrivalCelebration) {
+                    const arrivalAlpha = Math.min(1, (4 - arrivalTimer) * 2) * Math.min(1, arrivalTimer);
+                    const dest = DESTINATIONS[currentDestIndex];
+                    const destName = dest ? dest.name : 'UNKNOWN';
+                    const nextDest = DESTINATIONS[currentDestIndex + 1];
+
+                    // Dark overlay for readability
+                    hudCtx.fillStyle = `rgba(0, 0, 0, ${arrivalAlpha * 0.5})`;
+                    hudCtx.fillRect(0, hudCanvas.height / 2 - 80, hudCanvas.width, 160);
+
+                    hudCtx.textAlign = 'center';
+
+                    // Main arrival line
+                    hudCtx.fillStyle = `rgba(255, 221, 0, ${arrivalAlpha})`;
+                    hudCtx.font = 'bold 42px Courier New';
+                    hudCtx.fillText(`Great job, ${playerName}!`, hudCanvas.width / 2, hudCanvas.height / 2 - 30);
+
+                    // Destination reached
+                    hudCtx.fillStyle = `rgba(0, 255, 136, ${arrivalAlpha})`;
+                    hudCtx.font = 'bold 28px Courier New';
+                    hudCtx.fillText(`You reached the ${destName}!`, hudCanvas.width / 2, hudCanvas.height / 2 + 15);
+
+                    // Next destination hint
+                    if (nextDest) {
+                        hudCtx.fillStyle = `rgba(0, 204, 255, ${arrivalAlpha * 0.8})`;
+                        hudCtx.font = '20px Courier New';
+                        hudCtx.fillText(`Prepare for the trip to ${nextDest.name}...`, hudCanvas.width / 2, hudCanvas.height / 2 + 55);
+                    } else {
+                        hudCtx.fillStyle = `rgba(255, 170, 0, ${arrivalAlpha * 0.8})`;
+                        hudCtx.font = '20px Courier New';
+                        hudCtx.fillText(`You've reached the final frontier!`, hudCanvas.width / 2, hudCanvas.height / 2 + 55);
+                    }
+                }
+
+                // Boss health bars
+                bossHealthBars.forEach(boss => {
+                    const healthPercent = boss.health / boss.maxHealth;
+                    const barWidth = 150;
+                    const barHeight = 20;
+                    const barX = boss.screenX - barWidth / 2;
+                    const barY = boss.screenY - 60;
+
+                    hudCtx.fillStyle = '#222';
+                    hudCtx.fillRect(barX, barY, barWidth, barHeight);
+                    hudCtx.fillStyle = healthPercent > 0.5 ? '#00ff88' : (healthPercent > 0.25 ? '#ffaa00' : '#ff4444');
+                    hudCtx.fillRect(barX, barY, barWidth * healthPercent, barHeight);
+                    hudCtx.strokeStyle = '#fff';
+                    hudCtx.lineWidth = 1;
+                    hudCtx.strokeRect(barX, barY, barWidth, barHeight);
+
+                    hudCtx.fillStyle = '#fff';
+                    hudCtx.font = '12px Courier New';
+                    hudCtx.textAlign = 'center';
+                    hudCtx.fillText(`${boss.word}`, barX + barWidth / 2, barY - 5);
+                });
+
+                // Damage flash
+                if (damageFlashAlpha > 0) {
+                    hudCtx.fillStyle = `rgba(255, 68, 68, ${damageFlashAlpha})`;
+                    hudCtx.fillRect(0, 0, hudCanvas.width, hudCanvas.height);
+                    damageFlashAlpha -= 0.016 / 0.3;
+                }
+
+                // Paused overlay
+                if (gameState === 'PAUSED') {
+                    hudCtx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                    hudCtx.fillRect(0, 0, hudCanvas.width, hudCanvas.height);
+                    hudCtx.fillStyle = '#ffaa00';
+                    hudCtx.font = 'bold 48px Courier New';
+                    hudCtx.textAlign = 'center';
+                    hudCtx.fillText('PAUSED', hudCanvas.width / 2, hudCanvas.height / 2 - 30);
+                    hudCtx.fillStyle = '#00ccff';
+                    hudCtx.font = '24px Courier New';
+                    hudCtx.fillText('Press TAB to resume', hudCanvas.width / 2, hudCanvas.height / 2 + 40);
+                }
+            }
+
+            if (gameState === 'GAME_OVER') {
+                hudCtx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+                hudCtx.fillRect(0, 0, hudCanvas.width, hudCanvas.height);
+                hudCtx.fillStyle = '#ff4444';
+                hudCtx.font = 'bold 64px Courier New';
+                hudCtx.textAlign = 'center';
+                hudCtx.fillText('MISSION FAILED', hudCanvas.width / 2, hudCanvas.height / 2 - 80);
+
+                hudCtx.fillStyle = '#ffaa00';
+                hudCtx.font = '22px Courier New';
+                hudCtx.fillText(`Don't give up, ${playerName}!`, hudCanvas.width / 2, hudCanvas.height / 2 - 30);
+
+                hudCtx.fillStyle = '#ffffff';
+                hudCtx.font = '20px Courier New';
+                hudCtx.fillText(`Final Score: ${score}`, hudCanvas.width / 2, hudCanvas.height / 2 + 10);
+                hudCtx.fillText(`Wave: ${wave}`, hudCanvas.width / 2, hudCanvas.height / 2 + 40);
+                hudCtx.fillText(`WPM: ${Math.floor(wpm)}  |  Accuracy: ${Math.floor(accuracy)}%`, hudCanvas.width / 2, hudCanvas.height / 2 + 80);
+
+                // Session best
+                hudCtx.fillStyle = '#00ff88';
+                hudCtx.font = '14px Courier New';
+                hudCtx.fillText(`SESSION BEST: Score ${sessionBest.score} | Wave ${sessionBest.wave} | WPM ${Math.floor(sessionBest.wpm)} | Best Combo x${sessionBest.combo}`, hudCanvas.width / 2, hudCanvas.height / 2 + 120);
+
+                hudCtx.fillStyle = '#ffaa00';
+                hudCtx.font = '18px Courier New';
+                hudCtx.fillText('[ PRESS ENTER TO RETRY ]', hudCanvas.width / 2, hudCanvas.height / 2 + 160);
+            }
+
+            if (gameState === 'VICTORY') {
+                hudCtx.fillStyle = 'rgba(0, 0, 0, 0.9)';
+                hudCtx.fillRect(0, 0, hudCanvas.width, hudCanvas.height);
+                hudCtx.fillStyle = '#ffdd00';
+                hudCtx.font = 'bold 64px Courier New';
+                hudCtx.textAlign = 'center';
+                hudCtx.fillText(`${playerName.toUpperCase()}, YOU'VE EXPLORED THE COSMOS!`, hudCanvas.width / 2, hudCanvas.height / 2 - 100);
+
+                hudCtx.fillStyle = '#00ff88';
+                hudCtx.font = '22px Courier New';
+                hudCtx.fillText(`Legendary pilot ${playerName} reached Proxima B!`, hudCanvas.width / 2, hudCanvas.height / 2 - 55);
+
+                hudCtx.fillStyle = '#ffffff';
+                hudCtx.font = '24px Courier New';
+                hudCtx.fillText(`Final Score: ${score}`, hudCanvas.width / 2, hudCanvas.height / 2 - 10);
+                hudCtx.fillText(`Waves Completed: ${wave}`, hudCanvas.width / 2, hudCanvas.height / 2 + 25);
+                hudCtx.fillText(`WPM: ${Math.floor(wpm)}  |  Accuracy: ${Math.floor(accuracy)}%`, hudCanvas.width / 2, hudCanvas.height / 2 + 60);
+
+                // Session best
+                hudCtx.fillStyle = '#00ff88';
+                hudCtx.font = '14px Courier New';
+                hudCtx.fillText(`SESSION BEST: Score ${sessionBest.score} | Wave ${sessionBest.wave} | WPM ${Math.floor(sessionBest.wpm)} | Best Combo x${sessionBest.combo}`, hudCanvas.width / 2, hudCanvas.height / 2 + 110);
+
+                hudCtx.fillStyle = '#00ff88';
+                hudCtx.font = '18px Courier New';
+                hudCtx.fillText('[ PRESS ENTER TO PLAY AGAIN ]', hudCanvas.width / 2, hudCanvas.height / 2 + 160);
+            }
+        }
+
+        // ========== MENU BUTTON HANDLERS ==========
+        document.getElementById('diffExplorer').addEventListener('click', () => {
+            currentDifficulty = DIFFICULTY.EXPLORER;
+            startNewGame();
+        });
+        document.getElementById('diffCadet').addEventListener('click', () => {
+            currentDifficulty = DIFFICULTY.CADET;
+            startNewGame();
+        });
+        document.getElementById('diffPilot').addEventListener('click', () => {
+            currentDifficulty = DIFFICULTY.PILOT;
+            startNewGame();
+        });
+        document.getElementById('diffCommander').addEventListener('click', () => {
+            currentDifficulty = DIFFICULTY.COMMANDER;
+            startNewGame();
+        });
+
+        function startNewGame() {
+            const nameInput = document.getElementById('playerNameInput');
+            const name = nameInput.value.trim();
+            if (!name) {
+                nameInput.style.borderColor = '#ff4444';
+                nameInput.style.boxShadow = '0 0 15px rgba(255, 68, 68, 0.7)';
+                nameInput.placeholder = 'NAME REQUIRED!';
+                nameInput.focus();
+                setTimeout(() => {
+                    nameInput.style.borderColor = '#00ff88';
+                    nameInput.style.boxShadow = 'none';
+                    nameInput.placeholder = 'Your name...';
+                }, 1500);
+                return;
+            }
+            playerName = name;
+            gameState = 'PLAYING';
+            document.getElementById('menuOverlay').style.display = 'none';
+            hp = currentDifficulty.hp;
+            spawnWave();
+            startTime = Date.now();
+            initAudio();
+        }
+
+        // ========== MOUSE & KEYBOARD ==========
+        document.addEventListener('mousemove', (e) => {
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
+            mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+            mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (gameState === 'GAME_OVER' || gameState === 'VICTORY') {
+                if (e.key === 'Enter') {
+                    location.reload();
+                }
+                return;
+            }
+
+            if (gameState === 'PAUSED') {
+                if (e.key === 'Tab') {
+                    e.preventDefault();
+                    gameState = 'PLAYING';
+                }
+                return;
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            const key = e.key.toUpperCase();
+
+            // Backtick for mute toggle
+            if (e.key === '`') {
+                e.preventDefault();
+                soundEnabled = !soundEnabled;
+                return;
+            }
+
+            if (key === 'BACKSPACE') {
+                e.preventDefault();
+                if (typedBuffer.length > 0) {
+                    typedBuffer = typedBuffer.slice(0, -1);
+                    if (currentTarget) {
+                        highlightTypedLetters();
+                    }
+                }
+                return;
+            }
+
+            if (key === 'ESCAPE') {
+                e.preventDefault();
+                currentTarget = null;
+                typedBuffer = '';
+                return;
+            }
+
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                gameState = 'PAUSED';
+                return;
+            }
+
+            if (/^[A-Z ]$/.test(key)) {
+                e.preventDefault();
+                totalChars++;
+
+                if (!currentTarget) {
+                    lockTarget(key);
+                    if (currentTarget) {
+                        correctChars++;
+                        playSound('keystroke');
+                    }
+                    return;
+                }
+
+                const word = currentTarget.userData.word.toUpperCase();
+                if (key === word[typedBuffer.length]) {
+                    typedBuffer += key;
+                    correctChars++;
+                    currentTarget.userData.typedLetters.add(typedBuffer.length - 1);
+                    highlightTypedLetters();
+                    playSound('keystroke');
+
+                    if (typedBuffer === word) {
+                        const points = word.length * 10 * (1 + combo * 0.1);
+                        score += Math.floor(points);
+                        combo++;
+                        if (combo > 10) combo = 10;
+
+                        if (combo >= 5) {
+                            playSound('combo');
+                        }
+
+                        playSound('wordComplete');
+                        playSound('explosion');
+                        slowMoTimer = 0.25;
+
+                        comboPopups.push({
+                            text: `x${combo} COMBO!`,
+                            x: hudCanvas.width / 2,
+                            y: hudCanvas.height / 2,
+                            life: 0,
+                            lifespan: 0.6
+                        });
+
+                        shatterEnemy(currentTarget);
+                        currentTarget = null;
+                        typedBuffer = '';
+
+                        if (enemies.length === 0) {
+                            setTimeout(spawnWave, 1500);
+                        }
+                    }
+                } else {
+                    combo = 0;
+                }
+
+                accuracy = totalChars > 0 ? (correctChars / totalChars) * 100 : 100;
+            }
+        });
+
+        // ========== WINDOW RESIZE ==========
+        window.addEventListener('resize', () => {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            renderer.setSize(w, h);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            resizeHUD();
+        });
+
+        // ========== ANIMATION LOOP ==========
+        let lastTime = Date.now();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const now = Date.now();
+            let dt = (now - lastTime) / 1000;
+            lastTime = now;
+
+            // Apply slow-mo
+            let actualDt = dt;
+            if (slowMoTimer > 0) {
+                dt *= 0.2;
+                slowMoTimer -= actualDt;
+            }
+
+            // Update starfield
+            if (gameState === 'PLAYING' || gameState === 'MENU' || gameState === 'PAUSED' || gameState === 'VICTORY') {
+                const positions = starPositions;
+                const effectiveStarSpeed = starSpeed + (gameState === 'PLAYING' ? clamp((-closestEnemyZ + 10) / 15, 0, 1) * 0.03 : 0);
+                for (let i = 0; i < positions.length; i += 3) {
+                    positions[i + 2] += effectiveStarSpeed * dt * 30;
+                    if (positions[i + 2] > 15) {
+                        positions[i + 2] = -200;
+                    }
+                }
+                starGeo.attributes.position.needsUpdate = true;
+            }
+
+            // Update nebula
+            scene.traverse((obj) => {
+                if (obj.userData.nebulaDrift !== undefined) {
+                    obj.position.x += obj.userData.nebulaDriftDir * obj.userData.nebulaDrift * dt;
+                    if (obj.position.x > 150) obj.position.x = -150;
+                    if (obj.position.x < -150) obj.position.x = 150;
+                }
+            });
+
+            if (gameState === 'PLAYING') {
+                // Find closest enemy orbit for danger calculation
+                let minOrbitRadius = 100;
+                enemies.forEach(e => {
+                    if (e.userData.orbitRadius !== undefined && e.userData.orbitRadius < minOrbitRadius) {
+                        minOrbitRadius = e.userData.orbitRadius;
+                    }
+                    if (e.position.z > closestEnemyZ) {
+                        closestEnemyZ = e.position.z;
+                    }
+                });
+
+                // Handle arrival celebration
+                if (arrivalCelebration) {
+                    arrivalTimer -= actualDt;
+
+                    if (planetMesh) {
+                        // Zoom planet closer during celebration
+                        const targetZ = -18;
+                        planetMesh.position.z += (targetZ - planetMesh.position.z) * 0.03;
+                        planetGlow.position.copy(planetMesh.position);
+                        if (planetRings) planetRings.position.copy(planetMesh.position);
+                        if (planetLight) planetLight.position.copy(planetMesh.position);
+                    }
+
+                    if (arrivalTimer <= 0) {
+                        currentDestIndex++;
+                        if (currentDestIndex >= DESTINATIONS.length) {
+                            gameState = 'VICTORY';
+                            updateSessionBest();
+                        } else {
+                            wavesAtDest = 0;
+                            arrivalCelebration = false;
+                            createDestinationPlanet(currentDestIndex);
+                            spawnWave();
+                        }
+                    }
+                } else {
+                    // Update enemies
+                    const pCenter = planetMesh ? planetMesh.position.clone() : new THREE.Vector3(0, 0, -45);
+                    const planetSize = DESTINATIONS[currentDestIndex] ? DESTINATIONS[currentDestIndex].size : 3;
+                    const crashRadius = planetSize + 1.5;
+
+                    enemies.forEach((enemy) => {
+                        // Fade in
+                        if (enemy.userData.fadeIn < 1) {
+                            enemy.userData.fadeIn += dt;
+                        }
+                        const fadeAlpha = Math.min(enemy.userData.fadeIn, 1);
+
+                        // Update opacity
+                        enemy.traverse((child) => {
+                            if (child.isMesh && child.material) {
+                                child.material.transparent = true;
+                                child.material.opacity = fadeAlpha;
+                            }
+                        });
+
+                        if (!enemy.userData.isBoss) {
+                            // === ORBITAL MOVEMENT ===
+                            // Advance orbital angle
+                            enemy.userData.orbitAngle += enemy.userData.orbitSpeed * dt;
+
+                            // Spiral inward — orbit radius shrinks over time
+                            enemy.userData.orbitRadius -= enemy.userData.orbitDecay * dt * 30;
+
+                            const a = enemy.userData.orbitAngle;
+                            const r = enemy.userData.orbitRadius;
+                            const inc = enemy.userData.orbitInclination;
+                            const yOff = enemy.userData.orbitYOffset;
+
+                            // Position on orbit around planet
+                            enemy.position.set(
+                                pCenter.x + Math.cos(a) * r,
+                                pCenter.y + Math.sin(a) * Math.sin(inc) * r * 0.4 + yOff,
+                                pCenter.z + Math.sin(a) * Math.cos(inc) * r
+                            );
+
+                            // Meteor grows as orbit decays (closer = bigger + more dangerous)
+                            const growFactor = clamp(1 + (1 - r / 30) * 0.6, 1, 2.2);
+                            const baseS = enemy.userData.targetScale * growFactor;
+
+                            // Smooth scale interpolation
+                            const cs = enemy.scale.x;
+                            const newS = cs + (baseS - cs) * Math.min(1, dt * 5);
+
+                            // Gentle idle pulsing
+                            const idlePulse = enemy !== currentTarget ? 1 + Math.sin(now * 0.003 + enemy.id * 1.7) * 0.04 : 1;
+                            enemy.scale.set(newS * idlePulse, newS * idlePulse, newS * idlePulse);
+
+                            // Glow intensifies as meteor spirals closer
+                            const glowBoost = clamp((1 - r / 30) * 0.8, 0, 0.8);
+                            if (enemy.userData.light) {
+                                enemy.userData.light.intensity = 1.2 + glowBoost * 2;
+                            }
+
+                            // Face the camera so HUD labels line up nicely
+                            enemy.lookAt(camera.position);
+
+                            // === CRASH INTO PLANET = DAMAGE ===
+                            if (r <= crashRadius) {
+                                hp--;
+                                damageFlashAlpha = 1;
+                                cameraShakeTime = 0.3;
+                                cameraShakeIntensity = 0.5;
+                                playSound('damage');
+
+                                if (currentTarget === enemy) {
+                                    currentTarget = null;
+                                    typedBuffer = '';
+                                }
+
+                                combo = 0;
+                                scene.remove(enemy);
+                                enemies = enemies.filter(e => e !== enemy);
+
+                                if (hp <= 0) {
+                                    gameState = 'GAME_OVER';
+                                    updateSessionBest();
+                                } else if (enemies.length === 0 && !arrivalCelebration) {
+                                    setTimeout(spawnWave, 1500);
+                                }
+                            }
+                        } else {
+                            // Boss: still linear approach
+                            enemy.position.z += currentDifficulty.enemySpeed * dt * 30;
+                            enemy.lookAt(camera.position);
+
+                            // Pulsing boss
+                            const pulse = 0.3 + Math.sin(now * 0.003) * 0.5;
+                            enemy.userData.light.intensity = pulse;
+
+                            if (enemy.position.z > 5) {
+                                hp--;
+                                damageFlashAlpha = 1;
+                                cameraShakeTime = 0.3;
+                                cameraShakeIntensity = 0.5;
+                                playSound('damage');
+
+                                if (currentTarget === enemy) {
+                                    currentTarget = null;
+                                    typedBuffer = '';
+                                }
+                                combo = 0;
+                                scene.remove(enemy);
+                                enemies = enemies.filter(e => e !== enemy);
+
+                                if (hp <= 0) {
+                                    gameState = 'GAME_OVER';
+                                    updateSessionBest();
+                                } else if (enemies.length === 0 && !arrivalCelebration) {
+                                    setTimeout(spawnWave, 1500);
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // Update particles
+                particles = particles.filter((p) => {
+                    p.life += actualDt;
+                    const progress = p.life / p.lifespan;
+
+                    if (p.mesh) {
+                        if (p.velocity) {
+                            p.mesh.position.addScaledVector(p.velocity, actualDt);
+                            if (p.spin) {
+                                p.mesh.rotation.x += p.spin.x * actualDt;
+                                p.mesh.rotation.y += p.spin.y * actualDt;
+                                p.mesh.rotation.z += p.spin.z * actualDt;
+                            }
+                            p.mesh.scale.multiplyScalar(Math.pow(0.5, actualDt / p.lifespan));
+                        }
+                        if (p.scaleVel) {
+                            p.mesh.scale.multiplyScalar(1 + p.scaleVel * actualDt);
+                        }
+                        if (p.mesh.material && p.mesh.material.opacity !== undefined) {
+                            p.mesh.material.opacity = 1 - progress;
+                        }
+                    }
+
+                    if (p.light) {
+                        p.light.intensity = (1 - progress) * p.intensity;
+                    }
+
+                    if (progress >= 1) {
+                        if (p.mesh) scene.remove(p.mesh);
+                        if (p.light) scene.remove(p.light);
+                        return false;
+                    }
+                    return true;
+                });
+
+                // Update WPM & accuracy
+                if (startTime) {
+                    const minutesElapsed = (Date.now() - startTime) / 60000;
+                    wpm = minutesElapsed > 0 ? correctChars / 5 / minutesElapsed : 0;
+                }
+
+                // Wave announce timer
+                if (waveAnnounceTime > 0) {
+                    waveAnnounceTime -= actualDt;
+                }
+
+                // Boss health bars
+                bossHealthBars = enemies.filter(e => e.userData.isBoss).map(boss => {
+                    const pos = new THREE.Vector3();
+                    boss.getWorldPosition(pos);
+                    const projected = pos.project(camera);
+                    return {
+                        word: boss.userData.word,
+                        health: boss.userData.word.length - boss.userData.typed.length,
+                        maxHealth: boss.userData.word.length,
+                        screenX: (projected.x * 0.5 + 0.5) * hudCanvas.width,
+                        screenY: (-projected.y * 0.5 + 0.5) * hudCanvas.height
+                    };
+                });
+
+                // Planet rotation and position update
+                if (planetMesh) {
+                    planetMesh.rotation.y += 0.002;
+
+                    const dest = DESTINATIONS[currentDestIndex];
+                    if (dest && !arrivalCelebration) {
+                        // Planet stays at z=-45, gently bobs
+                        const targetZ = -45;
+                        planetMesh.position.z += (targetZ - planetMesh.position.z) * 0.02;
+                        planetGlow.position.copy(planetMesh.position);
+                        if (planetRings) planetRings.position.copy(planetMesh.position);
+                        if (planetLight) {
+                            planetLight.position.copy(planetMesh.position);
+                            planetLight.intensity = 0.3;
+                        }
+                    }
+                }
+            }
+
+            // Camera shake
+            if (cameraShakeTime > 0) {
+                const shakeX = (Math.random() - 0.5) * cameraShakeIntensity;
+                const shakeY = (Math.random() - 0.5) * cameraShakeIntensity;
+                camera.position.x = shakeX;
+                camera.position.y = shakeY;
+                cameraShakeTime -= actualDt;
+            } else {
+                camera.position.x = 0;
+                camera.position.y = 0;
+            }
+
+            // Camera parallax with mouse
+            const targetCamX = mouseX * 2;
+            const targetCamY = mouseY * 2;
+            camera.position.x += (targetCamX - camera.position.x) * 0.05;
+            camera.position.y += (targetCamY - camera.position.y) * 0.05;
+
+            renderer.render(scene, camera);
+            drawHUD();
+        }
+
+        function updateSessionBest() {
+            if (score > sessionBest.score) sessionBest.score = score;
+            if (wave > sessionBest.wave) sessionBest.wave = wave;
+            if (Math.floor(wpm) > sessionBest.wpm) sessionBest.wpm = Math.floor(wpm);
+            if (combo > sessionBest.combo) sessionBest.combo = combo;
+        }
+
+        animate();
+    </script>
+</body>
+</html>
